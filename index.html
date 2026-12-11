@@ -87,6 +87,13 @@ a.lnk{color:var(--brown);text-decoration:underline dotted;cursor:pointer}
 .cm .txt{font-size:14px;margin-top:3px}
 .hide{display:none!important}
 .mh{font:700 19px Georgia,serif;color:var(--brown);margin:26px 2px 10px}.mk .kpi{background:var(--chip);border-color:var(--line);color:var(--ink)}.box.warn{border-left:5px solid var(--drop)}.box.ok{border-left:5px solid var(--must)}.box.info{border-left:5px solid var(--fix)}.box.blue{border-left:5px solid var(--re)}
+.dpanel{position:sticky;top:0;z-index:6;background:#fffaf1;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:18px 0 4px;box-shadow:0 3px 10px rgba(60,40,20,.08);display:grid;gap:8px}
+.dprog{height:8px;background:#efe6d8;border-radius:5px;overflow:hidden}.dprog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--must),var(--fix));transition:width .2s}
+.dctl{display:flex;flex-wrap:wrap;gap:6px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}.dot.keep{background:var(--must)}.dot.fix{background:var(--fix)}.dot.remove{background:var(--drop)}
+.dcell{min-width:150px}.dbtns{display:flex;gap:4px}.db{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 4px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.db.sug{border-style:dashed;border-color:#b9a68c;color:var(--ink)}.db.on.keep{background:var(--must);border-color:var(--must);color:#fff}.db.on.fix{background:var(--fix);border-color:var(--fix);color:#fff}.db.on.remove{background:var(--drop);border-color:var(--drop);color:#fff}
+.dnote{width:100%;margin-top:4px;border:1px solid var(--line);border-radius:7px;padding:4px 6px;font-size:12.5px;background:#fff}
+@media (max-width:640px){.dpanel{position:static}}
 footer{color:var(--muted);font-size:12.5px;max-width:1180px;margin:0 auto;padding:0 16px 30px}
 @media (max-width:640px){.kpis{gap:6px}.kpi{min-width:0;flex:1 1 22%;padding:5px 8px}.kpi b{font-size:16px}.kpi span{font-size:11px}.brand h1{font-size:18px}.filters{position:static}.hbar{grid-template-columns:120px 1fr 34px}th,td{padding:8px}}
 </style>
@@ -133,6 +140,13 @@ footer{color:var(--muted);font-size:12.5px;max-width:1180px;margin:0 auto;paddin
     <div class="box" style="margin-bottom:14px"><h3>Chef's final menu vs. the trial review</h3>
       <p style="margin:0" id="mIntro"></p><div class="kpis mk" id="mKpis"></div></div>
     <div class="cards2" id="mAlerts"></div>
+    <div class="dpanel" id="dpanel">
+      <div><b style="font:700 16px Georgia,serif;color:var(--brown)">Decide with the chef</b><div class="count">Tap <b>Keep</b>, <b>Fix</b> or <b>Remove</b> on each dish and add a note. The dotted button is what the review suggests. Choices are saved on this phone or computer only. Use <b>Download decisions</b> to share them.</div></div>
+      <div class="dprog"><i id="dBar"></i></div><div id="dSum" class="count"></div>
+      <div class="dctl"><select id="dShow" class="btn"><option value="">Show all dishes</option><option value="none">Not decided yet</option><option value="keep">Only Keep</option><option value="fix">Only Fix</option><option value="remove">Only Remove</option></select>
+        <button class="btn" id="dApply">Fill in review suggestions</button><button class="btn" id="dCsv">Download decisions (CSV)</button>
+        <a class="btn" href="Final_Menu_Check_Western_Cafe.pdf" download style="text-decoration:none">⬇ Printable PDF (A4)</a><button class="btn" id="dClear">Clear my decisions</button></div>
+    </div>
     <h2 class="mh">Every item on the final menu</h2>
     <div class="filters" style="position:static">
       <input type="search" id="mq" placeholder="Search menu item…">
@@ -140,10 +154,10 @@ footer{color:var(--muted);font-size:12.5px;max-width:1180px;margin:0 auto;paddin
       <select id="mSec"><option value="">All menu sections</option></select>
     </div>
     <div class="bar"><span class="count" id="mCount"></span></div>
-    <div class="tablewrap"><table id="mTable"><thead><tr><th>Section</th><th>Menu item</th><th>Price</th><th>Trial score</th><th>Review said</th><th>What guests said / note</th></tr></thead><tbody></tbody></table></div>
+    <div class="tablewrap"><table id="mTable"><thead><tr><th>Section</th><th>Menu item</th><th>Price</th><th>Trial score</th><th>Review said</th><th>What guests said / note</th><th>Decision</th></tr></thead><tbody></tbody></table></div>
     <h2 class="mh">Trial dishes the chef left off the menu</h2>
     <div class="grp" id="lStatus" style="margin-bottom:10px"></div>
-    <div class="tablewrap"><table id="lTable"><thead><tr><th>Dish</th><th>Course</th><th>Day</th><th>Trial score</th><th>Review said</th><th>Note from review</th></tr></thead><tbody></tbody></table></div>
+    <div class="tablewrap"><table id="lTable"><thead><tr><th>Dish</th><th>Course</th><th>Day</th><th>Trial score</th><th>Review said</th><th>Note from review</th><th>Decision</th></tr></thead><tbody></tbody></table></div>
     <h2 class="mh">Price vs. trial score</h2>
     <div class="box"><div id="scatter"></div><p class="count" id="scNote"></p></div>
   </section>
@@ -336,24 +350,53 @@ const MENU = {"menu": [{"section": "Appetizer", "name": "French Fries (Salted, P
     box("",`Menu text to correct before printing`, li(MENU.typos.map(w=>`<li><b>${esc(w[0])}</b> — ${esc(w[1])}</li>`))) +
     box("",`The fruit-twist dishes`, `<p style="margin:0 0 6px;font-size:14px">${esc(MENU.fruit)}</p>`);
 
+
+  // ---- decisions (saved on this device)
+  const DK="wcr-menu-decisions-v1"; let DEC={};
+  try{DEC=JSON.parse(localStorage.getItem(DK)||"{}")}catch(e){DEC={}}
+  const saveDec=()=>{try{localStorage.setItem(DK,JSON.stringify(DEC))}catch(e){} decSummary();};
+  const SUG={"Must keep":"keep","Keep after fix":"fix","Drop":"remove","Re-taste":"fix","Not rated":"fix","New":""};
+  const DLAB={keep:"Keep",fix:"Fix",remove:"Remove"};
+  function decCell(key,verdict){const d=DEC[key]||{},sug=SUG[verdict]||"";
+    return `<td class="dcell" data-key="${esc(key)}"><div class="dbtns">${["keep","fix","remove"].map(v=>`<button class="db ${v} ${d.v===v?"on":""} ${!d.v&&sug===v?"sug":""}" data-v="${v}" title="${!d.v&&sug===v?"Suggested by the review":""}">${DLAB[v]}</button>`).join("")}</div>
+      <input class="dnote" placeholder="Note…" value="${esc(d.n||"")}"></td>`;}
+  function wireDec(root){root.querySelectorAll(".dcell").forEach(td=>{const k=td.dataset.key;
+    td.querySelectorAll(".db").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=DEC[k]||(DEC[k]={});d.v=d.v===b.dataset.v?undefined:b.dataset.v;if(!d.v&&!d.n)delete DEC[k];saveDec();
+      td.querySelectorAll(".db").forEach(x=>{x.classList.toggle("on",x.dataset.v===(DEC[k]||{}).v);x.classList.remove("sug");});
+      if($("dShow").value)mRender(),lRender();});
+    const inp=td.querySelector(".dnote");inp.onchange=()=>{const d=DEC[k]||(DEC[k]={});d.n=inp.value.trim();if(!d.v&&!d.n)delete DEC[k];saveDec();};});}
+  const decOf=key=>(DEC[key]||{}).v||"";
+  function showOk(key){const s=$("dShow").value;if(!s)return true;const v=decOf(key);return s==="none"?!v:v===s;}
+  function decSummary(){const all=M.map(r=>"m:"+r.name).concat(Lf.filter(l=>l.verdict!=="Drop").map(l=>"l:"+l.dish));
+    const c={keep:0,fix:0,remove:0};let n=0;all.forEach(k=>{const v=decOf(k);if(v){c[v]++;n++;}});
+    $("dSum").innerHTML=`<b>${n}</b> of ${all.length} decided &nbsp;·&nbsp; <span class="dot keep"></span>Keep <b>${c.keep}</b> &nbsp; <span class="dot fix"></span>Fix <b>${c.fix}</b> &nbsp; <span class="dot remove"></span>Remove <b>${c.remove}</b>`;
+    $("dBar").style.width=(n/all.length*100)+"%";}
+  $("dShow").onchange=()=>{mRender();lRender();};
+  $("dCsv").onclick=()=>{const rows=[["List","Section / course","Dish","Price","Trial score","Review said","Decision","Note"]];
+    M.forEach(r=>{const d=DEC["m:"+r.name]||{};rows.push(["Final menu",r.section,r.name,r.price,r.score??"",ST[r.verdict][0],DLAB[d.v]||"",d.n||""]);});
+    Lf.filter(l=>l.verdict!=="Drop").forEach(l=>{const d=DEC["l:"+l.dish]||{};rows.push(["Left off menu",l.course,l.dish,"",l.score,l.verdict,DLAB[d.v]||"",d.n||""]);});
+    const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="menu-decisions.csv";a.click();};
+  $("dClear").onclick=()=>{if(!Object.keys(DEC).length)return;$("dClear").textContent="Tap again to clear";if($("dClear").dataset.arm){DEC={};saveDec();mRender();lRender();$("dClear").textContent="Clear my decisions";delete $("dClear").dataset.arm;}else{$("dClear").dataset.arm=1;setTimeout(()=>{$("dClear").textContent="Clear my decisions";delete $("dClear").dataset.arm;},3000);}};
+  $("dApply").onclick=()=>{M.forEach(r=>{const k="m:"+r.name,s=SUG[r.verdict];if(s&&!decOf(k))(DEC[k]=DEC[k]||{}).v=s;});saveDec();mRender();lRender();};
   // table
   Object.keys(ST).forEach(v=>{const b=document.createElement("span");b.className="chip";b.textContent=ST[v][0]+" ("+M.filter(r=>r.verdict===v).length+")";b.onclick=()=>{b.classList.toggle("on");mRender();};b.dataset.v=v;$("mStatus").append(b);});
   [...new Set(M.map(r=>r.section))].forEach(s=>$("mSec").add(new Option(s,s)));
   $("mq").oninput=mRender;$("mSec").onchange=mRender;
   function mRender(){
     const q=$("mq").value.trim().toLowerCase(), sec=$("mSec").value, on=[...document.querySelectorAll("#mStatus .chip.on")].map(c=>c.dataset.v);
-    const L=M.filter(r=>(!sec||r.section===sec)&&(!on.length||on.includes(r.verdict))&&(!q||(r.name+" "+r.trial+" "+r.desc).toLowerCase().includes(q)));
+    const L=M.filter(r=>showOk("m:"+r.name)&&(!sec||r.section===sec)&&(!on.length||on.includes(r.verdict))&&(!q||(r.name+" "+r.trial+" "+r.desc).toLowerCase().includes(q)));
     $("mCount").textContent=L.length+" of "+M.length+" menu items";
     $("mTable").tBodies[0].innerHTML=L.map(r=>`<tr><td>${esc(r.section)}</td><td><b>${esc(r.name)}</b><br><span class="count">${esc(r.desc)}</span></td><td class="num">₹${r.price}</td>
       <td>${pill(r.score)}${r.ratings?`<br><span class="count">${r.ratings} ratings</span>`:""}</td><td>${tag(r.verdict)}${r.trial&&r.score!=null&&r.trial!==r.name.replace(/ - (Pan Asian|Continental|Indian)$/,"")?`<br><span class="count">trial: ${linkD(r.trial)}${r.link==="probable"?" (probable)":""}</span>`:""}</td>
-      <td style="font-size:13.5px">${esc(r.mnote||r.trial_note)}</td></tr>`).join("")||'<tr><td colspan="6" class="empty">Nothing matches.</td></tr>';
-    wire();
+      <td style="font-size:13.5px">${esc(r.mnote||r.trial_note)}</td>${decCell("m:"+r.name,r.verdict)}</tr>`).join("")||'<tr><td colspan="6" class="empty">Nothing matches.</td></tr>';
+    wire();wireDec($("mTable"));
   }
   // left-off table
   const lv=["Must keep","Keep after fix","Drop","Re-taste"]; let lOn=new Set(["Must keep"]);
   lv.forEach(v=>{const b=document.createElement("span");b.className="chip"+(lOn.has(v)?" on":"");b.textContent=ST[v][0].replace("Matches review","Must keep").replace("Review said drop","Drop (correctly left off)")+" ("+leftBy(v).length+")";b.onclick=()=>{toggle(lOn,v);b.classList.toggle("on");lRender();};$("lStatus").append(b);});
-  function lRender(){const L=Lf.filter(l=>!lOn.size||lOn.has(l.verdict)).sort((a,b)=>b.score-a.score);
-    $("lTable").tBodies[0].innerHTML=L.map(l=>`<tr><td>${linkD(l.dish)}</td><td>${esc(l.course)}</td><td>${esc(l.day)}</td><td>${pill(l.score)}</td><td><span class="tag" style="--c:${ST[l.verdict][1]}">${({"Must keep":"Must keep","Keep after fix":"Keep after a fix","Drop":"Drop","Re-taste":"Taste again"})[l.verdict]}</span></td><td style="font-size:13.5px">${esc(l.note)}</td></tr>`).join("");wire();}
+  function lRender(){const L=Lf.filter(l=>(!lOn.size||lOn.has(l.verdict))&&showOk("l:"+l.dish)).sort((a,b)=>b.score-a.score);
+    $("lTable").tBodies[0].innerHTML=L.map(l=>`<tr><td>${linkD(l.dish)}</td><td>${esc(l.course)}</td><td>${esc(l.day)}</td><td>${pill(l.score)}</td><td><span class="tag" style="--c:${ST[l.verdict][1]}">${({"Must keep":"Must keep","Keep after fix":"Keep after a fix","Drop":"Drop","Re-taste":"Taste again"})[l.verdict]}</span></td><td style="font-size:13.5px">${esc(l.note)}</td>${l.verdict==="Drop"?"<td></td>":decCell("l:"+l.dish,l.verdict==="Must keep"?"Must keep":"Re-taste")}</tr>`).join("");wire();wireDec($("lTable"));}
   function wire(){document.querySelectorAll("#v-menu a[data-d]").forEach(a=>a.onclick=()=>{const d=DATA.dishes.find(x=>x.dish===a.dataset.d);if(d)openDish(d);});}
 
   // scatter
@@ -368,7 +411,8 @@ const MENU = {"menu": [{"section": "Appetizer", "name": "French Fries (Salted, P
   (MENU.labels||[]).forEach(n=>{const r=P.find(p=>p.trial===n);if(r){const R=r.price>600;s+=`<text x="${X(r.price)+(R?-9:9)}" text-anchor="${R?"end":"start"}" y="${Y(r.score)+4}" fill="#2e2418" style="font-size:11.5px">${esc(n)}</text>`;}});
   $("scatter").innerHTML=s+"</svg>";
   $("scNote").innerHTML=esc(MENU.priceNote)+" Hover a dot to see the dish.";
-  mRender();lRender();
+  mRender();lRender();decSummary();
+  document.querySelectorAll('#v-menu .box li a[data-d]').forEach(a=>{const r=M.find(x=>x.trial===a.dataset.d);});
 })();
 
 setTab(location.hash==="#menu"?"menu":"dishes");
